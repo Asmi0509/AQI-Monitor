@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Quality Index (AQI) Monitor</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #263348;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.75rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge-source {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 24px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h2 { font-size: 1.15rem; margin-bottom: 14px; color: #e2e8f0; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    input[type="number"], input[type="text"], input[type="file"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .btn {
+      margin-top: 14px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .error-box {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; }
+    .cat-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .calc-result {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .calc-score { font-size: 2rem; font-weight: 800; }
+    .chart-img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 6px;
+    }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .legend-item { font-size: 0.78rem; padding: 3px 8px; border-radius: 6px; color: #0f172a; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Air Quality Index (AQI) Monitor</h1>
+        <p class="subtitle">Powered by pandas, matplotlib, seaborn, and US EPA AQI breakpoints</p>
+      </div>
+      <div class="badge-source">{{ data_source }}</div>
+    </header>
+
+    {% if error %}
+    <div class="error-box">Error: {{ error }}</div>
+    {% endif %}
+
+    <div class="grid-2">
+      <!-- Live EPA AQI Calculator -->
+      <section class="card">
+        <h2>Live AQI Calculator</h2>
+        <form id="calcForm">
+          <div class="form-grid">
+            {% for key, label in pollutants.items() %}
+            <div>
+              <label for="calc_{{ key }}">{{ label }}</label>
+              <input id="calc_{{ key }}" name="{{ key }}" type="number" step="any" min="0" placeholder="e.g. 25" />
+            </div>
+            {% endfor %}
+          </div>
+          <button class="btn" type="submit">Calculate AQI</button>
+        </form>
+        <div id="calcResult" class="calc-result">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <div>
+              <div class="subtitle">Overall AQI</div>
+              <div id="calcScore" class="calc-score">--</div>
+            </div>
+            <div style="text-align:right;">
+              <span id="calcBadge" class="cat-pill">--</span>
+              <div id="calcDominant" class="subtitle" style="margin-top:6px;"></div>
+            </div>
+          </div>
+          <div id="calcSubs" class="subtitle" style="margin-top:8px;"></div>
+        </div>
+      </section>
+
+      <!-- Dataset Controls & CSV Upload -->
+      <section class="card">
+        <h2>Analyze Dataset / Upload CSV</h2>
+        <form action="/analyze" method="post" enctype="multipart/form-data">
+          <div class="form-grid">
+            <div>
+              <label for="days">Sample Days (7–365)</label>
+              <input id="days" name="days" type="number" min="7" max="365" value="{{ days }}" />
+            </div>
+            <div>
+              <label for="cities">Filter Cities (comma-separated)</label>
+              <input id="cities" name="cities" type="text" value="{{ cities_input }}" placeholder="e.g. Delhi, London" />
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <label for="csv_file">Optional CSV (columns: date, city, pm25, pm10, no2, o3, so2, co)</label>
+            <input id="csv_file" name="csv_file" type="file" accept=".csv" />
+          </div>
+          <button class="btn" type="submit">Run Analysis &amp; Update Charts</button>
+        </form>
+        <div class="legend-row">
+          {% for low, high, label, color in categories %}
+          <span class="legend-item" style="background: {{ color }};">{{ low }}–{{ high }} {{ label }}</span>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <!-- City Summary Table -->
+    <section class="card" style="overflow-x:auto;">
+      <h2>City Summary</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>City</th>
+            <th>Days</th>
+            <th>Mean AQI</th>
+            <th>Median AQI</th>
+            <th>Min / Max</th>
+            <th>Unhealthy Days (&gt;100)</th>
+            <th>Top Pollutant</th>
+            <th>Latest AQI</th>
+            <th>Latest Category</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in summary %}
+          <tr>
+            <td><strong>{{ row.city }}</strong></td>
+            <td>{{ row.days_recorded }}</td>
+            <td>{{ row.mean_aqi }}</td>
+            <td>{{ row.median_aqi }}</td>
+            <td>{{ row.min_aqi | int }} / {{ row.max_aqi | int }}</td>
+            <td>{{ row.unhealthy_days }}</td>
+            <td>{{ row.top_pollutant }}</td>
+            <td>{{ row.latest_aqi | int }}</td>
+            <td>
+              <span class="cat-pill" style="background: {{ row.category_color }};">
+                {{ row.latest_category }}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Matplotlib + Seaborn Charts -->
+    <section class="card">
+      <h2>AQI Monitoring Dashboard</h2>
+      <img class="chart-img" src="/charts/aqi_dashboard.png?v={{ cache_bust }}" alt="AQI Monitoring Dashboard" />
+    </section>
+
+    <section class="card">
+      <h2>Mean Pollutant Concentrations by City</h2>
+      <img class="chart-img" src="/charts/pollutant_comparison.png?v={{ cache_bust }}" alt="Pollutant Comparison" />
+    </section>
+  </div>
+
+  <script>
+    const calcForm = document.getElementById("calcForm");
+    const calcResult = document.getElementById("calcResult");
+    const calcScore = document.getElementById("calcScore");
+    const calcBadge = document.getElementById("calcBadge");
+    const calcDominant = document.getElementById("calcDominant");
+    const calcSubs = document.getElementById("calcSubs");
+
+    calcForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(calcForm);
+      const payload = {};
+      for (const [k, v] of formData.entries()) {
+        if (v !== "") payload[k] = v;
+      }
+
+      const res = await fetch("/api/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      calcResult.style.display = "block";
+
+      if (!res.ok) {
+        calcScore.textContent = "Error";
+        calcBadge.textContent = "Invalid Input";
+        calcBadge.style.background = "#ef4444";
+        calcDominant.textContent = data.error || "Check values";
+        calcSubs.textContent = "";
+        return;
+      }
+
+      calcScore.textContent = data.aqi;
+      calcBadge.textContent = data.category;
+      calcBadge.style.background = data.color;
+      calcDominant.textContent = `Dominant Pollutant: ${data.dominant_pollutant}`;
+      const subParts = Object.entries(data.sub_indices).map(([k, v]) => `${k}: ${v}`);
+      calcSubs.textContent = `Sub-indices — ${subParts.join(" | ")}`;
+    });
+  </script>
+</body>
+</html>

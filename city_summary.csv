@@ -1,0 +1,6 @@
+city,days_recorded,mean_aqi,median_aqi,max_aqi,min_aqi,latest_aqi,unhealthy_days,top_pollutant,latest_category,category_color
+Delhi,90,167.9,169.0,203.0,74.0,190.0,88,PM25,Unhealthy,#FF0000
+Mumbai,90,109.3,107.0,167.0,59.0,118.0,52,PM25,Unhealthy for Sensitive Groups,#FF7E00
+Bengaluru,90,76.7,76.0,127.0,40.0,87.0,7,PM25,Moderate,#FFFF00
+New York,90,64.1,65.0,95.0,36.0,43.0,0,PM25,Good,#00E400
+London,90,50.4,52.0,76.0,27.0,70.0,0,PM25,Moderate,#FFFF00
